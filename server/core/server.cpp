@@ -1,11 +1,24 @@
 #include "server.hpp"
 
-#include <iostream>
+#include <chrono>
+#include <csignal>
+#include <thread>
 
 #include "worker.hpp"
 
 namespace server::core
 {
+namespace
+{
+    std::atomic<bool> g_KeepRunning {true};
+
+    // call back function, on ctrl+c, kill, systemd stop, docker stop.
+    void handle_stop_signal(int /*sig*/)
+    {
+        g_KeepRunning = false;
+    }
+}// anonymous namespace
+
 AsyncTCPServer::AsyncTCPServer():
     m_work(std::make_unique<asio::io_service::work>(m_ios))
 {}
@@ -35,18 +48,17 @@ void AsyncTCPServer::Run(unsigned short port_num, std::size_t thread_pool_size)
     auto writethread = std::make_unique<std::thread>( [this](){Worker worker(m_writeQueue, m_clients, m_isServerRunning); });
     m_threadpool.push_back(std::move(writethread));
 
+    std::signal(SIGINT, handle_stop_signal);
+    std::signal(SIGTERM, handle_stop_signal);
 
-    // wait for user intput to stop server.
-    std::string input;
-    while (getline(std::cin, input))
+    // loop until: ctrl+c, kill, systemd stop, docker stop.
+    while (g_KeepRunning && m_isServerRunning)
     {
-        if(input.length() <= 2)
-        {
-            this->Stop();
-            break;
-        }
-        input.clear();
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
     }
+
+    m_isServerRunning->store(false);
+    this->Stop();
 }
 
 void AsyncTCPServer::Stop()
