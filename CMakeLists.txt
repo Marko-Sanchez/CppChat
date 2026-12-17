@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.25.0)
 
 project(cppchat
-    VERSION "1.2.1"
+    VERSION "1.2.2"
     LANGUAGES CXX
     DESCRIPTION "A C++ desktop messaging application."
     HOMEPAGE_URL "https://github.com/Marko-Sanchez/CppChat"

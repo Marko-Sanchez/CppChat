@@ -1,7 +1,6 @@
 #ifndef PROTOCOL_CODEC_H
 #define PROTOCOL_CODEC_H
 
-#include <expected>
 #include <span>
 #include <vector>
 #include <cstddef>
@@ -11,18 +10,6 @@
 
 namespace protocol
 {
-    using Bytes = std::vector<std::byte>;
-
-    struct EncodeError
-    {
-        std::string error;
-    };
-
-    struct DecodeError
-    {
-        std::string error;
-    };
-
     inline void write(ByteWriter&, const Ping&)
     { };
 
@@ -81,43 +68,33 @@ namespace protocol
         msg.error = br.ReadField();
     }
 
-    inline std::expected<Bytes, EncodeError> encode(const Message& msg)
+    inline std::vector<std::byte> encode(const Message& msg)
     {
-        try
-        {
-            ByteWriter bytewriter (msg);
-            std::visit([&bw = bytewriter](const auto& x)
-                    {
-                        write(bw, x);
-                    },
-                    msg);
+        ByteWriter bytewriter (msg);
 
-            return std::move(bytewriter).GetBytes();
-        }
-        catch (const std::exception& error)
-        {
-            return std::unexpected(EncodeError{.error = error.what()});
-        }
+        std::visit(
+                [&bw = bytewriter](const auto& x)
+                {
+                    write(bw, x);
+                },
+                msg);
+
+        return std::move(bytewriter).GetBytes();
     }
 
-    inline std::expected<Message, DecodeError> decode(std::span<const std::byte> in)
+    inline Message decode(std::span<const std::byte> in)
     {
-        try
-        {
-            ByteReader bytereader (in);
-            auto message = bytereader.CreateMessageObject();
-            std::visit([&br = bytereader](auto& x)
-                    {
-                        read(br, x);
-                    },
-                    message);
+        ByteReader bytereader (in);
 
-            return std::move(message);
-        }
-        catch (const std::exception& error)
-        {
-            return std::unexpected(DecodeError{.error = error.what()});
-        }
+        auto message = bytereader.CreateMessageObject();
+        std::visit(
+                [&br = bytereader](auto& x)
+                {
+                    read(br, x);
+                },
+                message);
+
+        return std::move(message);
     }
 }// namespace protocol
 #endif
